@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+!.env.example
+storage/logs/*
+storage/private/*
+*.log
+.DS_Store
+node_modules
+vendor

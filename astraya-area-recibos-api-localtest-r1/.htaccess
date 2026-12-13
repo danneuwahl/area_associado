@@ -1,0 +1,11 @@
+Options -Indexes
+RewriteEngine On
+
+# Keep internals, secrets and generated data outside the public surface.
+RewriteRule ^(?:app|database|docker|docs|scripts|storage|tests)(?:/|$) - [F,NC,L]
+RewriteRule ^(?:\.env(?:\..*)?|\.git|composer\.(?:json|lock)|Dockerfile|compose\.yaml)$ - [F,NC,L]
+
+# Existing public assets are served directly; all other requests reach the front controller.
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [L]
+RewriteRule ^ index.php [QSA,L]

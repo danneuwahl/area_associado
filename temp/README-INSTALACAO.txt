@@ -1,0 +1,1 @@
+Patch incremental para aplicar sobre a cópia de integração local da Área do Associado previamente entregue. Não inclui .env real, banco ou override de rede. O cliente local aceita somente o endpoint HTTPS público https://astraya-associacao.org/astraya-recibos/ (além do endpoint Docker local já existente). Leia docs/INTEGRACAO_API_PRODUCAO_LOCAL.md.

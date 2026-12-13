@@ -1,0 +1,138 @@
+name: astraya-associate-dev
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?Configure MYSQL_DATABASE no .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Configure MYSQL_ROOT_PASSWORD no .env}
+      DB_RUNTIME_USER: ${DB_RUNTIME_USER:?Configure DB_RUNTIME_USER no .env}
+      DB_RUNTIME_PASSWORD: ${DB_RUNTIME_PASSWORD:?Configure DB_RUNTIME_PASSWORD no .env}
+      DB_MIGRATION_USER: ${DB_MIGRATION_USER:?Configure DB_MIGRATION_USER no .env}
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:?Configure DB_MIGRATION_PASSWORD no .env}
+    volumes:
+      - database_data:/var/lib/mysql
+      - ./docker/mysql/01-create-scoped-users.sh:/docker-entrypoint-initdb.d/01-create-scoped-users.sh:ro
+    networks:
+      - database
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    security_opt:
+      - no-new-privileges:true
+
+  app:
+    build:
+      context: .
+      target: runtime
+    restart: unless-stopped
+    environment: &app-environment
+      APP_ENV: ${APP_ENV:-local}
+      APP_BASE_PATH: ${APP_BASE_PATH:-/area_associado}
+      APP_SECRET: ${APP_SECRET:?Generate APP_SECRET in the local .env}
+      APP_DEMO_MODE: ${APP_DEMO_MODE:-false}
+      APP_COOKIE_SECURE: ${APP_COOKIE_SECURE:-false}
+      APP_TIMEZONE: ${APP_TIMEZONE:-America/Sao_Paulo}
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${MYSQL_DATABASE:?Configure MYSQL_DATABASE no .env}
+      DB_USER: ${DB_RUNTIME_USER:?Configure DB_RUNTIME_USER no .env}
+      DB_PASSWORD: ${DB_RUNTIME_PASSWORD:?Configure DB_RUNTIME_PASSWORD no .env}
+      RECEIPTS_API_BASE_URL: ${RECEIPTS_API_BASE_URL:-}
+      RECEIPTS_API_TOKEN: ${RECEIPTS_API_TOKEN:-}
+    volumes:
+      - ./index.php:/var/www/html/index.php:ro
+      - ./app:/var/www/html/app:ro
+      - ./database:/var/www/html/database:ro
+      - ./tests:/var/www/html/tests:ro
+      - app_storage:/var/www/html/storage
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m,mode=1777
+    networks:
+      - frontend
+      - database
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "php-fpm -t >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  web:
+    image: nginxinc/nginx-unprivileged:stable-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./assets:/var/www/html/assets:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m,mode=1777
+    networks:
+      - frontend
+    depends_on:
+      app:
+        condition: service_healthy
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  migrate:
+    build:
+      context: .
+      target: runtime
+    profiles: ["maintenance"]
+    entrypoint: ["php"]
+    command: ["database/migrate.php"]
+    environment:
+      APP_ENV: local
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${MYSQL_DATABASE:?Configure MYSQL_DATABASE no .env}
+      DB_USER: ${DB_MIGRATION_USER:?Configure DB_MIGRATION_USER no .env}
+      DB_PASSWORD: ${DB_MIGRATION_PASSWORD:?Configure DB_MIGRATION_PASSWORD no .env}
+    volumes:
+      - ./:/var/www/html:ro
+    networks:
+      - database
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  frontend:
+    driver: bridge
+  database:
+    driver: bridge
+    internal: true
+
+volumes:
+  database_data:
+  app_storage:

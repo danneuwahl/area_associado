@@ -1,0 +1,12 @@
+index.php
+app/Integration/Receipts/ReceiptsApiClient.php
+app/Integration/Receipts/ReceiptsProvider.php
+app/Views/receipts.php
+tests/render_views.php
+tests/schema_static.php
+docs/INTEGRACAO_API_PRODUCAO_LOCAL.md
+docs/RECEIPTS_INTEGRATION.md
+docs/ATUALIZACAO_LOCAL_API_RECIBOS.md
+docs/UPDATE_FILES_API_RECIBOS.txt
+TODO.md
+plan.md
